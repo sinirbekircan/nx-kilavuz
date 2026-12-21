@@ -1,0 +1,22 @@
+{
+  "version": "2026.12.1",
+  "updated_at": "2026-12-21",
+  "latest_cad_release": "Designcenter 2612",
+  "base_guarantee": "NX 1872",
+  "announcements": [
+    "NX 1872 temel iş akışları garanti olarak korundu.",
+    "Designcenter 2606 / 2612 sürüm fark notları senkronize edildi."
+  ],
+  "extra_cards": [
+    {
+      "mod": "Torna",
+      "title": "İç Çap Kanal & Segman Yuvası (S20 Kater)",
+      "steps": "Kanal genişliğine göre insert seç; devri sabit Vc yerine rijitlik sınırında tut, dipte bekleme (dwell) süresini kısa ayarla.",
+      "delta": {
+        "NX 2406": "Grooving geçişlerinde çarpışma kontrolü.",
+        "Designcenter 2612": "Gelişmiş takım yolu doğrulama."
+      },
+      "yt": "Siemens NX CAM grooving internal bore tutorial"
+    }
+  ]
+}
