@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#0284c7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>NX &amp; Makinacı Pro Kılavuz</title>
+  <style>
+    :root { --bg:#0b1220; --panel:#111c33; --card:#0f172a; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --border:#26344f; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); }
+    header { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px 16px; background:var(--panel); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:20; }
+    h1 { margin:0; font-size:17px; color:var(--accent); }
+    .controls { display:flex; flex-wrap:wrap; gap:8px; flex:1; justify-content:flex-end; align-items:center; }
+    input, select, button { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 11px; font-size:13px; }
+    button { cursor:pointer; background:#0284c7; border-color:#0369a1; font-weight:600; }
+    button.sec { background:var(--card); border-color:var(--border); }
+    button.ok { background:#15803d; border-color:#166534; }
+    .bar { font-size:12px; color:var(--muted); padding:7px 16px; background:#09101d; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+    .tabs { display:flex; flex-wrap:nowrap; overflow-x:auto; gap:6px; padding:10px 16px 0; -webkit-overflow-scrolling:touch; }
+    .tab { flex:0 0 auto; background:var(--panel); border:1px solid var(--border); padding:9px 14px; border-radius:8px 8px 0 0; cursor:pointer; font-size:13px; }
+    .tab.active { background:var(--card); border-bottom-color:var(--card); color:var(--accent); font-weight:700; }
+    .wrap { padding:14px 16px 32px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(310px,1fr)); gap:12px; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:9px; }
+    .badge { display:inline-block; font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid var(--border); color:var(--accent); background:var(--card); }
+    .small { font-size:12px; color:var(--muted); }
+    table { width:100%; border-collapse:collapse; font-size:12.5px; background:var(--panel); border-radius:10px; overflow:hidden; }
+    th, td { border:1px solid var(--border); padding:8px 10px; text-align:left; }
+    th { background:#162442; color:var(--accent); }
+    .table-wrap { overflow-x:auto; margin-bottom:14px; }
+    .svg-box { background:#09101d; border:1px solid var(--border); border-radius:8px; padding:8px; text-align:center; }
+    a.vid { color:#7dd3fc; text-decoration:none; font-weight:600; font-size:12.5px; }
+    .hidden { display:none !important; }
+    .ai-bar { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+    .ai-answer { background:#0f213d; border:1px solid #0284c7; border-radius:10px; padding:12px; margin-bottom:12px; font-size:13px; line-height:1.5; white-space:pre-line; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>NX &amp; Makinacı Pro</h1>
+    <div class="controls">
+      <input id="searchBox" type="search" placeholder="Komut, M10, H7, 4140, BSW ara..." style="min-width:200px;flex:1" />
+      <select id="versionSel">
+        <option value="NX 1872" selected>NX 1872 (Garanti)</option>
+        <option value="NX 2206">NX 2206</option>
+        <option value="NX 2406">NX 2406</option>
+        <option value="Designcenter 2606">Designcenter 2606</option>
+        <option value="Designcenter 2612">Designcenter 2612</option>
+      </select>
+      <input id="feedUrl" type="url" value="./update.json" title="Aylık güncelleme JSON URL" style="width:170px" />
+      <button id="checkUpdateBtn" class="sec">Güncelle</button>
+      <button id="installBtn" class="ok">Cihaza Kur</button>
+    </div>
+  </header>
+
+  <div class="bar">
+    <span id="updateInfo">Paket: 2026.12.1 | Oto-kontrol: 30 gün</span>
+    <span id="netInfo">Durum: Hazır</span>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="nx">NX &amp; CAM</div>
+    <div class="tab" data-tab="tol">ISO 286 Tolerans</div>
+    <div class="tab" data-tab="thread">Metrik &amp; Whitworth</div>
+    <div class="tab" data-tab="mat">Malzemeler</div>
+    <div class="tab" data-tab="calc">Hesaplar</div>
+  </div>
+
+  <div class="wrap">
+    <div class="ai-bar">
+      <input id="aiQuery" style="flex:1;min-width:220px" placeholder="Asistana sor: '30 H7/p6', 'M12 matkap', 'W 1/2', '4140', 'S20 torna'..." />
+      <button id="aiAskBtn">Yanıtla</button>
+    </div>
+    <div id="aiAnswer" class="ai-answer hidden"></div>
+
+    <section id="tab-nx"><div id="nxGrid" class="grid"></div></section>
+
+    <section id="tab-tol" class="hidden">
+      <h3>ISO 286 Delik &amp; Mil Toleransları (µm)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Ölçü (mm)</th><th>H7</th><th>H8</th><th>f7</th><th>g6</th><th>h6</th><th>k6</th><th>p6</th></tr></thead>
+          <tbody>
+            <tr><td>3–6</td><td>+12/0</td><td>+18/0</td><td>-10/-22</td><td>-4/-12</td><td>0/-8</td><td>+9/+1</td><td>+20/+12</td></tr>
+            <tr><td>6–10</td><td>+15/0</td><td>+22/0</td><td>-13/-28</td><td>-5/-14</td><td>0/-9</td><td>+10/+1</td><td>+24/+15</td></tr>
+            <tr><td>10–18</td><td>+18/0</td><td>+27/0</td><td>-16/-34</td><td>-6/-17</td><td>0/-11</td><td>+12/+1</td><td>+29/+18</td></tr>
+            <tr><td>18–30</td><td>+21/0</td><td>+33/0</td><td>-20/-41</td><td>-7/-20</td><td>0/-13</td><td>+15/+2</td><td>+35/+22</td></tr>
+            <tr><td>30–50</td><td>+25/0</td><td>+39/0</td><td>-25/-50</td><td>-9/-25</td><td>0/-16</td><td>+18/+2</td><td>+42/+26</td></tr>
+            <tr><td>50–80</td><td>+30/0</td><td>+46/0</td><td>-30/-60</td><td>-10/-29</td><td>0/-19</td><td>+21/+2</td><td>+51/+32</td></tr>
+            <tr><td>80–120</td><td>+35/0</td><td>+54/0</td><td>-36/-71</td><td>-12/-34</td><td>0/-22</td><td>+25/+3</td><td>+59/+37</td></tr>
+            <tr><td>120–180</td><td>+40/0</td><td>+63/0</td><td>-43/-83</td><td>-14/-39</td><td>0/-25</td><td>+28/+3</td><td>+68/+43</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>Yaygın Geçmeler</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Geçme</th><th>Tip</th><th>Kullanım</th></tr></thead>
+          <tbody>
+            <tr><td>H8/f7</td><td>Boşluklu</td><td>Dönen miller, kaymalı yataklar</td></tr>
+            <tr><td>H7/g6</td><td>Hassas kayar</td><td>Kayan dişli, kaplin, kılavuz</td></tr>
+            <tr><td>H7/h6</td><td>Kayar</td><td>Elle sökülen parçalar, pimler</td></tr>
+            <tr><td>H7/k6</td><td>Geçiş</td><td>Rulman iç bileziği, kasnak</td></tr>
+            <tr><td>H7/p6</td><td>Sıkı (pres)</td><td>Burç presleme, kalıcı göbek</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-thread" class="hidden">
+      <h3>Metrik Vida (ISO)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Anma</th><th>Adım</th><th>Matkap</th><th>İnce Diş Notu</th></tr></thead>
+          <tbody>
+            <tr><td>M4</td><td>0.7</td><td>3.3</td><td>-</td></tr>
+            <tr><td>M5</td><td>0.8</td><td>4.2</td><td>-</td></tr>
+            <tr><td>M6</td><td>1.0</td><td>5.0</td><td>-</td></tr>
+            <tr><td>M8</td><td>1.25</td><td>6.8</td><td>M8x1 → 7.0</td></tr>
+            <tr><td>M10</td><td>1.5</td><td>8.5</td><td>M10x1.25 → 8.8</td></tr>
+            <tr><td>M12</td><td>1.75</td><td>10.2</td><td>M12x1.25 → 10.8</td></tr>
+            <tr><td>M16</td><td>2.0</td><td>14.0</td><td>M16x1.5 → 14.5</td></tr>
+            <tr><td>M20</td><td>2.5</td><td>17.5</td><td>M20x1.5 → 18.5</td></tr>
+            <tr><td>M24</td><td>3.0</td><td>21.0</td><td>M24x2 → 22.0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>Whitworth (BSW - 55°)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Ölçü</th><th>Ø (mm)</th><th>TPI</th><th>Adım (mm)</th><th>Matkap (mm)</th></tr></thead>
+          <tbody>
+            <tr><td>W 1/4"</td><td>6.35</td><td>20</td><td>1.270</td><td>5.10</td></tr>
+            <tr><td>W 3/8"</td><td>9.53</td><td>16</td><td>1.588</td><td>7.90</td></tr>
+            <tr><td>W 1/2"</td><td>12.70</td><td>12</td><td>2.117</td><td>10.50</td></tr>
+            <tr><td>W 5/8"</td><td>15.88</td><td>11</td><td>2.309</td><td>13.50</td></tr>
+            <tr><td>W 3/4"</td><td>19.05</td><td>10</td><td>2.540</td><td>16.50</td></tr>
+            <tr><td>W 1"</td><td>25.40</td><td>8</td><td>3.175</td><td>22.00</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-mat" class="hidden">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Malzeme</th><th>İçerik</th><th>Özellik &amp; İşleme</th></tr></thead>
+          <tbody>
+            <tr><td>S235JR (St37)</td><td>Düşük C yapı çeliği</td><td>Kaynaklanabilir; uzun talaş, keskin uç</td></tr>
+            <tr><td>C45 (1.0503)</td><td>~%0.45 C ıslah çeliği</td><td>Miller ve dişliler; dengeli işlenebilirlik</td></tr>
+            <tr><td>4140 (42CrMo4)</td><td>Cr-Mo ıslah çeliği</td><td>Yüksek mukavemet; rijit bağlama, karbür uç</td></tr>
+            <tr><td>304 / 316</td><td>Östenitik paslanmaz</td><td>Sertleşmeye yatkın; kesintisiz ilerleme</td></tr>
+            <tr><td>Al 6061 / 7075</td><td>Alüminyum alaşımı</td><td>Yüksek devir, talaş tahliyesi, 7075 daha sert</td></tr>
+            <tr><td>CuZn39Pb3</td><td>Pirinç</td><td>Otomat/rakor; kısa talaş, çok rahat işlenir</td></tr>
+            <tr><td>GG25</td><td>Lamel dökme demir</td><td>Gövde/yatak; titreşim sönümleme, kuru talaş</td></tr>
+            <tr><td>POM</td><td>Delrin plastik</td><td>Burç/dişli; düşük sürtünme, keskin takım</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-calc" class="hidden">
+      <div class="grid">
+        <div class="card">
+          <h3>Devir (RPM)</h3>
+          <input id="vcIn" type="number" value="180" placeholder="Vc (m/dak)" />
+          <input id="dIn" type="number" value="40" placeholder="Çap (mm)" />
+          <button id="rpmBtn">Hesapla</button>
+          <div id="rpmRes" style="color:var(--ok);font-weight:700;"></div>
+        </div>
+        <div class="card">
+          <h3>Metrik Kılavuz Matkabı</h3>
+          <input id="mIn" type="number" value="10" placeholder="Çap (mm)" />
+          <input id="pIn" type="number" step="0.05" value="1.5" placeholder="Adım (mm)" />
+          <button id="tapBtn">Hesapla</button>
+          <div id="tapRes" style="color:var(--ok);font-weight:700;"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let cards = [
+      { mod:"2D Modelleme", title:"Sketch & Kısıtlama", steps:"Orijine bağla, simetri/teğet ver, Fully Constrained olmadan katıya geçme.", delta:{"Designcenter 2612":"AI bağlam önerileri."}, yt:"Siemens NX 1872 sketch constraints", svg:`<svg width="220" height="72" viewBox="0 0 220 72"><rect x="25" y="12" width="110" height="46" fill="none" stroke="#38bdf8" stroke-width="2"/><circle cx="80" cy="35" r="12" fill="none" stroke="#22c55e" stroke-width="2"/><text x="148" y="38" fill="#7dd3fc" font-size="11">Ø24</text></svg>` },
+      { mod:"3D Modelleme", title:"Extrude, Revolve & Draft", steps:"Kalıp/dökümde draft açısını baştan ver; radüs ve pahları sona bırak.", delta:{"Designcenter 2606":"Güncel sürüm adı Designcenter."}, yt:"Siemens NX 3D modeling draft revolve", svg:`<svg width="220" height="72" viewBox="0 0 220 72"><polygon points="40,58 68,14 142,14 170,58" fill="none" stroke="#38bdf8" stroke-width="2"/><line x1="105" y1="8" x2="105" y2="64" stroke="#f59e0b" stroke-dasharray="3"/></svg>` },
+      { mod:"Teknik Resim", title:"Kesit, Datum & GD&T", steps:"Datum A-B-C'yi bağlamaya göre seç; Ra ve toleransı kritik yüzeye koy.", delta:{"Designcenter 2612":"PMI hizalama."}, yt:"Siemens NX drafting GDT section", svg:`<svg width="220" height="72" viewBox="0 0 220 72"><rect x="25" y="16" width="80" height="40" fill="none" stroke="#38bdf8" stroke-width="2"/><rect x="118" y="16" width="82" height="20" fill="none" stroke="#22c55e"/><text x="124" y="30" fill="#22c55e" font-size="10">⌖ 0.02 A|B</text></svg>` },
+      { mod:"Torna", title:"Dış/İç Çap & S20 Kater", steps:"Çıkıntı boyunu kısa tut; R yarıçapını ve paso payını doğru gir.", delta:{"NX 2206":"Tutucu çarpışma kontrolü."}, yt:"Siemens NX CAM turning boring bar", svg:`<svg width="220" height="72" viewBox="0 0 220 72"><rect x="20" y="12" width="85" height="12" fill="#1e293b" stroke="#38bdf8"/><rect x="20" y="48" width="85" height="12" fill="#1e293b" stroke="#38bdf8"/><rect x="98" y="31" width="102" height="10" fill="#f59e0b"/></svg>` },
+      { mod:"Freze", title:"Adaptive & Rest Milling", steps:"Sabit radyal yükle kaba al; köşe temizlemede önceki takım çapını gir.", delta:{"Designcenter 2612":"DFM kontrolü."}, yt:"Siemens NX adaptive milling rest", svg:`<svg width="220" height="72" viewBox="0 0 220 72"><rect x="25" y="12" width="170" height="48" fill="none" stroke="#38bdf8" stroke-width="2"/><path d="M40 48 C60 18, 90 18, 110 48 S160 18, 180 48" fill="none" stroke="#22c55e" stroke-width="2"/></svg>` },
+      { mod:"Çok Eksenli CAM", title:"3+2 & 5 Eksen Kontrol", steps:"3+2 kaba sonrası yumuşatma ve çene simülasyonu ile post al.", delta:{"NX 2406":"Smooth geçiş kararlılığı."}, yt:"Siemens NX 5 axis variable contour", svg:`<svg width="220" height="72" viewBox="0 0 220 72"><path d="M30 56 Q110 14 190 56" fill="none" stroke="#38bdf8" stroke-width="2"/><line x1="110" y1="34" x2="138" y2="8" stroke="#f59e0b" stroke-width="3"/></svg>` },
+      { mod:"Montaj", title:"Constraints & WAVE Link", steps:"Hiyerarşik montaj kur; döngüsel WAVE referansından kaçın.", delta:{"Designcenter 2612":"Büyük montaj hızı."}, yt:"Siemens NX assembly WAVE link", svg:`<svg width="220" height="72" viewBox="0 0 220 72"><rect x="30" y="18" width="65" height="36" fill="none" stroke="#38bdf8" stroke-width="2"/><rect x="125" y="18" width="65" height="36" fill="none" stroke="#22c55e" stroke-width="2"/></svg>` }
+    ];
+
+    const savedCards = localStorage.getItem("nx_extra_cards");
+    if (savedCards) {
+      try { cards = [...JSON.parse(savedCards), ...cards]; } catch(e){}
+    }
+
+    document.querySelectorAll(".tab").forEach(t => {
+      t.onclick = () => {
+        document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+        t.classList.add("active");
+        ["nx","tol","thread","mat","calc"].forEach(id => {
+          document.getElementById("tab-" + id).classList.toggle("hidden", id !== t.dataset.tab);
+        });
+      };
+    });
+
+    function render(){
+      const q = document.getElementById("searchBox").value.trim().toLowerCase();
+      const ver = document.getElementById("versionSel").value;
+      const html = cards.filter(c => !q || (c.mod+c.title+c.steps).toLowerCase().includes(q)).map(c => `
+        <article class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="badge">${c.mod}</span>
+            <span class="small">Taban: NX 1872</span>
+          </div>
+          <h3 style="margin:0;font-size:15px;">${c.title}</h3>
+          <div class="svg-box">${c.svg || '<span class="small">Güncel paket kartı</span>'}</div>
+          <div style="font-size:13px;line-height:1.45;">${c.steps}</div>
+          <div class="small" style="color:#7dd3fc;"><strong>${ver}:</strong> ${(c.delta && c.delta[ver]) || "NX 1872 akışı geçerli."}</div>
+          <a class="vid" target="_blank" href="https://www.youtube.com/results?search_query=${encodeURIComponent(c.yt || c.title)}">▶ Video Eğitim Ara</a>
+        </article>`).join("");
+      document.getElementById("nxGrid").innerHTML = html || '<div class="small">Sonuç yok.</div>';
+    }
+
+    document.getElementById("aiAskBtn").onclick = () => {
+      const q = document.getElementById("aiQuery").value.trim().toLowerCase();
+      const box = document.getElementById("aiAnswer");
+      if (!q) return;
+      box.classList.remove("hidden");
+      if (q.includes("h7") || q.includes("geçme") || q.includes("tolerans")) {
+        box.textContent = "H7/h6 kayar, H7/g6 hassas kayar, H7/k6 geçiş, H7/p6 pres. 30–50 mm'de H7 +25/0, p6 +42/+26 µm.";
+      } else if (q.includes("matkap") || q.includes("m1") || q.includes("w ") || q.includes("whitworth")) {
+        box.textContent = "Metrik matkap = Çap - Adım (M12x1.75 → 10.2 mm). Whitworth: 1/4\"→5.10, 3/8\"→7.90, 1/2\"→10.50 mm.";
+      } else if (q.includes("4140") || q.includes("304") || q.includes("malzeme")) {
+        box.textContent = "4140 ıslah çeliği rijit bağlama ister; 304 sertleşmeye yatkındır, soğutmayı kesme.";
+      } else {
+        const hit = cards.find(c => (c.mod+c.title+c.steps).toLowerCase().includes(q.split(" ")[0]));
+        box.textContent = hit ? `${hit.title}: ${hit.steps}` : "İlgili sekmeyi veya arama kutusunu kullan.";
+      }
+    };
+
+    document.getElementById("rpmBtn").onclick = () => {
+      const vc = +document.getElementById("vcIn").value, d = +document.getElementById("dIn").value;
+      if (vc>0 && d>0) document.getElementById("rpmRes").textContent = `n ≈ ${Math.round((vc*1000)/(Math.PI*d))} dev/dak`;
+    };
+    document.getElementById("tapBtn").onclick = () => {
+      const m = +document.getElementById("mIn").value, p = +document.getElementById("pIn").value;
+      if (m>0 && p>0) document.getElementById("tapRes").textContent = `Matkap ≈ ${(m-p).toFixed(2)} mm`;
+    };
+
+    async function checkRemoteUpdate(manual = false){
+      const url = document.getElementById("feedUrl").value.trim() || "./update.json";
+      try {
+        const res = await fetch(url + "?t=" + Date.now(), { cache:"no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        localStorage.setItem("nx_last_update", JSON.stringify({ ts: Date.now(), version: data.version }));
+        if (Array.isArray(data.extra_cards) && data.extra_cards.length) {
+          localStorage.setItem("nx_extra_cards", JSON.stringify(data.extra_cards));
+          const existingTitles = new Set(cards.map(x => x.title));
+          const added = data.extra_cards.filter(x => !existingTitles.has(x.title));
+          cards = [...added, ...cards];
+          render();
+        }
+        document.getElementById("updateInfo").textContent = `Paket: ${data.version} | Güncel: ${data.latest_cad_release} | Taban: ${data.base_guarantee}`;
+        document.getElementById("netInfo").textContent = "Durum: Güncellendi";
+        if (manual) alert(`Güncel paket yüklendi: ${data.version}`);
+      } catch (e) {
+        document.getElementById("netInfo").textContent = "Durum: Çevrimdışı / Yerel önbellek";
+        if (manual) alert("Uzak güncelleme alınamadı; yerel kayıtlar aktif.");
+      }
+    }
+
+    let deferredPrompt = null;
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; });
+    document.getElementById("installBtn").onclick = async () => {
+      if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; return; }
+      alert("Kurulum:\n• Chrome/Edge (PC & Android): Menü → Uygulamayı yükle\n• iPhone/iPad (Safari): Paylaş → Ana Ekrana Ekle");
+    };
+
+    document.getElementById("checkUpdateBtn").onclick = () => checkRemoteUpdate(true);
+    document.getElementById("searchBox").oninput = render;
+    document.getElementById("versionSel").onchange = render;
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    render();
+    const last = JSON.parse(localStorage.getItem("nx_last_update") || "null");
+    if (!last || (Date.now() - last.ts) > 30 * 86400000) {
+      checkRemoteUpdate(false);
+    } else {
+      document.getElementById("updateInfo").textContent = `Paket: ${last.version} | Sonraki oto-kontrol: 30 gün`;
+    }
+  </script>
+</body>
+</html>
