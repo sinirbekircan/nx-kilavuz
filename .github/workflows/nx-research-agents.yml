@@ -1,0 +1,154 @@
+name: NX Kilavuz Arastirma Ajanlari
+
+on:
+  schedule:
+    - cron: "0 6 * * 1,4"   # Pazartesi & Persembe 09:00 TR
+  workflow_dispatch:
+    inputs:
+      focus:
+        description: "Ozellikle arastirilacak CNC/CAD-CAM konusu"
+        required: true
+        default: "makinaci CNC kurulum hatalari, NX CAM takim yolu, teknik resim eksikleri"
+
+jobs:
+  research-and-propose:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Depoyu cek
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 3 ajan web arastirmasi ve taslak uret
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FOCUS: ${{ github.event.inputs.focus }}
+        run: |
+          python - <<'EOF'
+          import datetime, json, os, pathlib, urllib.request
+
+          tz = datetime.timezone(datetime.timedelta(hours=3))
+          now = datetime.datetime.now(tz)
+          date_str = now.strftime("%Y-%m-%d")
+          stamp = now.strftime("%Y%m%d-%H%M")
+          focus = os.environ.get("FOCUS") or "CNC ve NX CAM kullanici talepleri"
+          api_key = os.environ.get("GEMINI_API_KEY")
+
+          agents = [
+              ("cad_cam", "NX 1872 ve Designcenter kullanicilarinin en cok sikayet ettigi ve istedigi CAD/CAM ozellikleri"),
+              ("cnc_shop", "CNC torna/freze/5 eksen operatorlerinin atolyede en cok aradigi tablolar, baglama ve hata onleme"),
+              ("ux_pwa", "Tablet/telefon/masaustu teknik kilavuz uygulamalarinda UX, arama ve hizli erisim iyilestirmeleri"),
+          ]
+
+          brief_dir = pathlib.Path("research_briefs")
+          brief_dir.mkdir(exist_ok=True)
+
+          report_lines = [
+              f"# Haftalik Makinaci & NX Arastirma Raporu ({date_str})",
+              f"- Odak: {focus}",
+              "- Durum: Onay bekliyor",
+              ""
+          ]
+          new_cards = []
+
+          for agent_id, query_desc in agents:
+              summary = f"[{agent_id}] API anahtari olmadan yerel taslak olusturuldu."
+              sources = []
+              if api_key:
+                  prompt = (
+                      f"Sen '{agent_id}' ajanisin. Konu: {query_desc}. Ek odak: {focus}. "
+                      "Web aramasina dayanarak makinaci/CNC/CAD-CAM toplulugunda one cikan 3 gercek ihtiyaci "
+                      "ve nx-kilavuz uygulamasina eklenecek 1 kisa karti Turkce ozetle. "
+                      "Sadece gecerli JSON dondur: "
+                      '{"findings":["..."],"card":{"mod":"Freze","title":"...","steps":"...","delta_2612":"..."}}'
+                  )
+                  payload = {
+                      "contents": [{"parts": [{"text": prompt}]}],
+                      "tools": [{"google_search": {}}]
+                  }
+                  req = urllib.request.Request(
+                      f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}",
+                      data=json.dumps(payload).encode("utf-8"),
+                      headers={"Content-Type": "application/json"},
+                      method="POST",
+                  )
+                  try:
+                      with urllib.request.urlopen(req, timeout=40) as resp:
+                          body = json.loads(resp.read().decode("utf-8"))
+                          cand = (body.get("candidates") or [{}])[0]
+                          parts = (cand.get("content") or {}).get("parts") or []
+                          text = "\n".join(p.get("text", "") for p in parts if "text" in p)
+                          chunks = (cand.get("groundingMetadata") or {}).get("groundingChunks") or []
+                          for ch in chunks:
+                              uri = ((ch.get("web") or {}).get("uri"))
+                              if uri and uri not in sources:
+                                  sources.append(uri)
+
+                          s, e = text.find("{"), text.rfind("}") + 1
+                          if s != -1 and e > s:
+                              parsed = json.loads(text[s:e])
+                              findings = parsed.get("findings") or []
+                              card = parsed.get("card") or {}
+                              summary = " | ".join(findings[:3]) or text[:240]
+                              if card.get("title") and card.get("steps"):
+                                  new_cards.append({
+                                      "mod": card.get("mod", "Genel"),
+                                      "title": card["title"],
+                                      "steps": card["steps"],
+                                      "delta": {"Designcenter 2612": card.get("delta_2612", "Arastirma onerisi.")},
+                                      "yt": f"Siemens NX {card['title']}"
+                                  })
+                          else:
+                              summary = text[:300] or summary
+                  except Exception as exc:
+                      summary = f"Arama/API hatasi: {exc}"
+
+              report_lines.append(f"## {agent_id}")
+              report_lines.append(summary)
+              if sources:
+                  report_lines.append("Kaynaklar: " + ", ".join(sources[:5]))
+              report_lines.append("")
+
+          report_path = brief_dir / f"{stamp}-report.md"
+          report_path.write_text("\n".join(report_lines).strip() + "\n", encoding="utf-8")
+
+          upd_path = pathlib.Path("update.json")
+          if upd_path.exists():
+              upd = json.loads(upd_path.read_text(encoding="utf-8"))
+              upd["version"] = now.strftime("%Y.%m.%d.%H")
+              upd["updated_at"] = date_str
+              existing = upd.setdefault("extra_cards", [])
+              existing_titles = {c.get("title") for c in existing}
+              for c in new_cards:
+                  if c["title"] not in existing_titles:
+                      existing.insert(0, c)
+              anns = upd.setdefault("announcements", [])
+              anns.insert(0, f"Arastirma PR hazir: {report_path.name}")
+              upd["announcements"] = anns[:20]
+              upd_path.write_text(json.dumps(upd, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          EOF
+
+      - name: Onay dali ve PR ac
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FOCUS: ${{ github.event.inputs.focus }}
+        run: |
+          BRANCH="research/nx-$(date +%Y%m%d-%H%M)"
+          git config user.name "nx-research-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add research_briefs/ update.json
+          git diff --cached --quiet && exit 0
+          git commit -m "feat(research): cnc ve nx topluluk onerileri"
+          git push -u origin "$BRANCH"
+          gh pr create \
+            --base main \
+            --head "$BRANCH" \
+            --title "[Onay Bekliyor] CNC & NX Arastirma Onerileri" \
+            --body "3 ajan web arastirmasi yapti. Raporu research_briefs/ altinda incele; uygunsa Merge et."
