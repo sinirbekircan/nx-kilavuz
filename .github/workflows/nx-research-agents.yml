@@ -28,17 +28,23 @@ jobs:
       - name: 3 ajan web arastirmasi ve taslak uret
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
           FOCUS: ${{ github.event.inputs.focus }}
         run: |
           python - <<'EOF'
-          import datetime, json, os, pathlib, urllib.request
+          import datetime, json, os, pathlib, urllib.error, urllib.request
 
           tz = datetime.timezone(datetime.timedelta(hours=3))
           now = datetime.datetime.now(tz)
           date_str = now.strftime("%Y-%m-%d")
           stamp = now.strftime("%Y%m%d-%H%M")
           focus = os.environ.get("FOCUS") or "CNC ve NX CAM kullanici talepleri"
-          api_key = os.environ.get("GEMINI_API_KEY")
+          api_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
+          primary_model = (os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash").strip()
+          candidate_models = [primary_model]
+          for fallback in ("gemini-2.5-flash", "gemini-2.0-flash"):
+              if fallback not in candidate_models:
+                  candidate_models.append(fallback)
 
           agents = [
               ("cad_cam", "NX 1872 ve Designcenter kullanicilarinin en cok sikayet ettigi ve istedigi CAD/CAM ozellikleri"),
@@ -57,6 +63,20 @@ jobs:
           ]
           new_cards = []
 
+          def call_gemini(model_name, payload_obj):
+              url = (
+                  f"https://generativelanguage.googleapis.com/v1beta/models/"
+                  f"{model_name}:generateContent?key={api_key}"
+              )
+              req = urllib.request.Request(
+                  url,
+                  data=json.dumps(payload_obj).encode("utf-8"),
+                  headers={"Content-Type": "application/json"},
+                  method="POST",
+              )
+              with urllib.request.urlopen(req, timeout=45) as resp:
+                  return json.loads(resp.read().decode("utf-8"))
+
           for agent_id, query_desc in agents:
               summary = f"[{agent_id}] API anahtari olmadan yerel taslak olusturuldu."
               sources = []
@@ -68,30 +88,42 @@ jobs:
                       "Sadece gecerli JSON dondur: "
                       '{"findings":["..."],"card":{"mod":"Freze","title":"...","steps":"...","delta_2612":"..."}}'
                   )
-                  payload = {
+                  payload_with_search = {
                       "contents": [{"parts": [{"text": prompt}]}],
                       "tools": [{"google_search": {}}]
                   }
-                  req = urllib.request.Request(
-                      f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}",
-                      data=json.dumps(payload).encode("utf-8"),
-                      headers={"Content-Type": "application/json"},
-                      method="POST",
-                  )
-                  try:
-                      with urllib.request.urlopen(req, timeout=40) as resp:
-                          body = json.loads(resp.read().decode("utf-8"))
-                          cand = (body.get("candidates") or [{}])[0]
-                          parts = (cand.get("content") or {}).get("parts") or []
-                          text = "\n".join(p.get("text", "") for p in parts if "text" in p)
-                          chunks = (cand.get("groundingMetadata") or {}).get("groundingChunks") or []
-                          for ch in chunks:
-                              uri = ((ch.get("web") or {}).get("uri"))
-                              if uri and uri not in sources:
-                                  sources.append(uri)
+                  payload_plain = {
+                      "contents": [{"parts": [{"text": prompt}]}]
+                  }
+                  last_err = None
+                  body = None
+                  for model_name in candidate_models:
+                      for payload_obj in (payload_with_search, payload_plain):
+                          try:
+                              body = call_gemini(model_name, payload_obj)
+                              break
+                          except urllib.error.HTTPError as exc:
+                              last_err = f"HTTP {exc.code}: {exc.reason} ({model_name})"
+                              if exc.code not in (400, 404):
+                                  break
+                          except Exception as exc:
+                              last_err = f"{exc} ({model_name})"
+                      if body is not None:
+                          break
 
-                          s, e = text.find("{"), text.rfind("}") + 1
-                          if s != -1 and e > s:
+                  if body is not None:
+                      cand = (body.get("candidates") or [{}])[0]
+                      parts = (cand.get("content") or {}).get("parts") or []
+                      text = "\n".join(p.get("text", "") for p in parts if "text" in p)
+                      chunks = (cand.get("groundingMetadata") or {}).get("groundingChunks") or []
+                      for ch in chunks:
+                          uri = ((ch.get("web") or {}).get("uri"))
+                          if uri and uri not in sources:
+                              sources.append(uri)
+
+                      s, e = text.find("{"), text.rfind("}") + 1
+                      if s != -1 and e > s:
+                          try:
                               parsed = json.loads(text[s:e])
                               findings = parsed.get("findings") or []
                               card = parsed.get("card") or {}
@@ -104,10 +136,12 @@ jobs:
                                       "delta": {"Designcenter 2612": card.get("delta_2612", "Arastirma onerisi.")},
                                       "yt": f"Siemens NX {card['title']}"
                                   })
-                          else:
+                          except Exception:
                               summary = text[:300] or summary
-                  except Exception as exc:
-                      summary = f"Arama/API hatasi: {exc}"
+                      else:
+                          summary = text[:300] or summary
+                  else:
+                      summary = f"Arama/API hatasi: {last_err}"
 
               report_lines.append(f"## {agent_id}")
               report_lines.append(summary)
