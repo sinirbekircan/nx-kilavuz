@@ -1,9 +1,10 @@
 {
-  "version": "2026.12.1",
-  "updated_at": "2026-12-21",
+  "version": "2026.12.31.09",
+  "updated_at": "2026-12-31",
   "latest_cad_release": "Designcenter 2612",
   "base_guarantee": "NX 1872",
   "announcements": [
+    "Arastirma PR hazir: 20261231-0952-report.md",
     "NX 1872 temel iş akışları garanti olarak korundu.",
     "Designcenter 2606 / 2612 sürüm fark notları senkronize edildi."
   ],
